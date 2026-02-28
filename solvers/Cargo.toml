@@ -5,3 +5,4 @@ edition = "2024"
 
 [dependencies]
 hamiltonian_solver = { path = "../hamiltonian_solver" }
+plotters = "0.3.7"
