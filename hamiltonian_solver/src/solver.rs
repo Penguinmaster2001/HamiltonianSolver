@@ -1,11 +1,8 @@
-use nalgebra::Vector3;
-
-
-
-pub struct BodyParameters<T>
-{
-    pub mass: T,
-}
+use crate::equation::Equation;
+use nalgebra::{
+    RealField,
+    Vector3,
+};
 
 
 
@@ -34,19 +31,31 @@ pub struct BodyDerivatives<T>
 
 
 
-pub trait Equation<T>
+pub fn solve<T: RealField + Copy, E: Equation<T>>(
+    steps: usize,
+    sim_params: &SimParameters<T>,
+    equation: &E,
+    initial_value: &BodyState<T>,
+) -> Vec<BodyState<T>>
 {
-    fn test_point(&self, state: &BodyState<T>) -> BodyDerivatives<T>;
-}
+    let mut states = Vec::with_capacity(steps);
 
+    states.push(*initial_value);
 
+    for _ in 0..steps
+    {
+        let prev_state = states.last().expect("Should have initial state.");
+        let derivatives = equation.test_point(prev_state);
+        let mut next_state = *prev_state;
 
-pub trait Solver<T>
-{
-    fn solve<E: Equation<T>>(
-        steps: usize,
-        params: SimParameters<T>,
-        equation: E,
-        initial_value: BodyState<T>,
-    ) -> Vec<BodyState<T>>;
+        next_state.velocity += derivatives.acceleration * sim_params.time_step;
+        next_state.position += (derivatives.velocity
+            + (derivatives.acceleration * sim_params.time_step))
+            * sim_params.time_step;
+        next_state.time += sim_params.time_step;
+
+        states.push(next_state);
+    }
+
+    states
 }

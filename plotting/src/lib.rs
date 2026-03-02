@@ -2,9 +2,9 @@ use plotters::prelude::*;
 
 
 
-pub fn plot() -> Result<(), Box<dyn std::error::Error>>
+pub fn plot(points: Vec<(f64, f64)>) -> Result<(), Box<dyn std::error::Error>>
 {
-    let root = BitMapBackend::new("plots/0.png", (640, 480)).into_drawing_area();
+    let root = BitMapBackend::new("plots/0.png", (1080, 1080)).into_drawing_area();
     root.fill(&WHITE)?;
 
     let mut chart = ChartBuilder::on(&root)
@@ -12,15 +12,12 @@ pub fn plot() -> Result<(), Box<dyn std::error::Error>>
         .margin(5)
         .x_label_area_size(30)
         .y_label_area_size(30)
-        .build_cartesian_2d(-1f64..1f64, -0.1f64..1f64)?;
+        .build_cartesian_2d(-100.0f64..100.0f64, -100.0f64..100.0f64)?;
 
     chart.configure_mesh().draw()?;
 
     chart
-        .draw_series(LineSeries::new(
-            (-50..=50).map(|x| x as f64 / 50.0).map(|x| (x, x * x)),
-            &RED,
-        ))?
+        .draw_series(LineSeries::new(points, &RED))?
         .label("y = x^2")
         .legend(|(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], RED));
 
