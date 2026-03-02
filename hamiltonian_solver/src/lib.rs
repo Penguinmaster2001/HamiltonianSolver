@@ -1,3 +1,4 @@
+pub mod classical_solver;
 pub mod solver;
 
 

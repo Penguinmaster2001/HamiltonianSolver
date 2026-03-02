@@ -711,6 +711,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "plotting"
+version = "0.1.0"
+dependencies = [
+ "plotters",
+]
+
+[[package]]
 name = "png"
 version = "0.17.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -827,7 +834,7 @@ name = "solvers"
 version = "0.1.0"
 dependencies = [
  "hamiltonian_solver",
- "plotters",
+ "plotting",
 ]
 
 [[package]]
