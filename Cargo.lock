@@ -714,6 +714,7 @@ dependencies = [
 name = "plotting"
 version = "0.1.0"
 dependencies = [
+ "nalgebra",
  "plotters",
 ]
 
@@ -834,6 +835,7 @@ name = "solvers"
 version = "0.1.0"
 dependencies = [
  "hamiltonian_solver",
+ "nalgebra",
  "plotting",
 ]
 
