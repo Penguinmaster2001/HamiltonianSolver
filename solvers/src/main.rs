@@ -1,5 +1,8 @@
 use hamiltonian_solver::{
-    equation::newtonian::NewtonianEquation,
+    equation::{
+        Equation,
+        newtonian::NewtonianEquation,
+    },
     solver::{
         BodyState,
         SimParameters,
@@ -8,6 +11,10 @@ use hamiltonian_solver::{
 };
 use nalgebra::vector;
 use plotting::colors::spectrum::Spectrum;
+use solvers::analysis::{
+    self,
+    root_mean_square,
+};
 
 
 
@@ -20,25 +27,34 @@ fn main()
         time: 0.0,
     };
 
-    let dts = [
-        0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1.0, 5.0, 10.0, 50.0, 100.0, 500.0,
-    ];
+    let dts = [0.01, 0.05, 0.1, 0.5, 1.0, 5.0, 10.0];
     let mut series = Vec::with_capacity(dts.len());
+
+    let expected_energy = equation.total_energy(&initial_value);
 
     for dt in dts
     {
         println!("Starting {dt}");
-        let points = solve(
-            10_000,
+        let points: Vec<(f64, f64)> = solve(
+            (2000.0 / dt) as usize,
             &SimParameters { time_step: dt },
             &equation,
             &initial_value,
         )
         .iter()
-        .map(|s| (s.position.x, s.position.y))
+        .map(|s| {
+            (
+                s.time,
+                analysis::relative_error(expected_energy, equation.total_energy(s)),
+            )
+        })
         .collect();
+
+        let rms = root_mean_square(points.iter().map(|p| p.1), 0.0);
+
         series.push((format!("{}", dt), points));
-        println!("Finished {dt}");
+
+        println!("Finished {dt}, RMS: {rms}");
     }
 
     let spectrum = Spectrum::from_linear_srgb(&[
@@ -48,5 +64,5 @@ fn main()
     ]);
 
     println!("Plotting");
-    plotting::plot_multiple(series, &spectrum).unwrap();
+    plotting::plot_multiple(&series, &spectrum).unwrap();
 }

@@ -5,6 +5,7 @@ use plotters::prelude::*;
 
 
 pub mod colors;
+pub mod data_output;
 
 
 
@@ -41,10 +42,22 @@ pub fn plot(points: Vec<(f64, f64)>) -> Result<(), Box<dyn std::error::Error>>
 
 
 pub fn plot_multiple(
-    series: Vec<(String, Vec<(f64, f64)>)>,
+    series: &[(String, Vec<(f64, f64)>)],
     spectrum: &Spectrum,
 ) -> Result<(), Box<dyn std::error::Error>>
 {
+    let (min_x, max_x, min_y, max_y) = series.iter().flat_map(|(_, coords)| coords.iter()).fold(
+        (
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+        ),
+        |(min_x, max_x, min_y, max_y), &(x, y)| {
+            (min_x.min(x), max_x.max(x), min_y.min(y), max_y.max(y))
+        },
+    );
+
     let root = SVGBackend::new("plots/0.svg", (1080, 1080)).into_drawing_area();
     root.fill(&WHITE)?;
 
@@ -53,7 +66,7 @@ pub fn plot_multiple(
         .margin(5)
         .x_label_area_size(30)
         .y_label_area_size(30)
-        .build_cartesian_2d(-120.0f64..120.0f64, -120.0f64..120.0f64)?;
+        .build_cartesian_2d(min_x..max_x, min_y..max_y)?;
 
     chart.configure_mesh().draw()?;
 
