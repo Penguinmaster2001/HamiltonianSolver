@@ -11,7 +11,7 @@ pub mod data_output;
 
 pub fn plot(points: Vec<(f64, f64)>) -> Result<(), Box<dyn std::error::Error>>
 {
-    let root = BitMapBackend::new("plots/0.png", (1080, 1080)).into_drawing_area();
+    let root = BitMapBackend::new("plots/0.png", (2048, 8192)).into_drawing_area();
     root.fill(&WHITE)?;
 
     let mut chart = ChartBuilder::on(&root)
@@ -41,11 +41,21 @@ pub fn plot(points: Vec<(f64, f64)>) -> Result<(), Box<dyn std::error::Error>>
 
 
 
-pub fn plot_multiple(
-    series: &[(String, Vec<(f64, f64)>)],
+pub fn plot_multiple<T: Into<f64> + Copy>(
+    series: &[(String, Vec<(T, T)>)],
     spectrum: &Spectrum,
 ) -> Result<(), Box<dyn std::error::Error>>
 {
+    let series: Vec<(String, Vec<(f64, f64)>)> = series
+        .iter()
+        .map(|(s, v)| {
+            (
+                s.clone(),
+                v.iter().map(|(x, y)| ((*x).into(), (*y).into())).collect(),
+            )
+        })
+        .collect();
+
     let (min_x, max_x, min_y, max_y) = series.iter().flat_map(|(_, coords)| coords.iter()).fold(
         (
             f64::INFINITY,
@@ -58,7 +68,24 @@ pub fn plot_multiple(
         },
     );
 
-    let root = SVGBackend::new("plots/0.svg", (1080, 1080)).into_drawing_area();
+    let long_resolution = 2048;
+    let (len_x, len_y) = (max_x - min_x, max_y - min_y);
+    let size = if len_x > len_y
+    {
+        (
+            long_resolution,
+            (long_resolution as f64 * len_y / len_x) as _,
+        )
+    }
+    else
+    {
+        (
+            (long_resolution as f64 * len_x / len_y) as _,
+            long_resolution,
+        )
+    };
+
+    let root = SVGBackend::new("plots/0.svg", size).into_drawing_area();
     root.fill(&WHITE)?;
 
     let mut chart = ChartBuilder::on(&root)

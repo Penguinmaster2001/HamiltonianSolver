@@ -15,7 +15,7 @@ pub struct Spectrum
 
 impl Spectrum
 {
-    pub fn from_linear_srgb(colors: &[Vector3<f32>]) -> Self
+    pub fn from_srgb(colors: &[Vector3<f32>]) -> Self
     {
         Self {
             colors: colors.iter().map(|c| srgb_to_oklab(*c)).collect(),

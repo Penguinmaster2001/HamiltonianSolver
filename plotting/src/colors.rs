@@ -38,6 +38,7 @@ fn srgb_to_linear(x: &mut f32)
 
 
 
+#[allow(clippy::excessive_precision)]
 pub fn srgb_to_oklab(c: Vector3<f32>) -> Vector3<f32>
 {
     const M1: Matrix3<f32> = matrix![
@@ -65,6 +66,7 @@ pub fn srgb_to_oklab(c: Vector3<f32>) -> Vector3<f32>
 
 
 
+#[allow(clippy::excessive_precision)]
 pub fn oklab_to_srgb(c: Vector3<f32>) -> Vector3<f32>
 {
     const M2_INV: Matrix3<f32> = matrix![

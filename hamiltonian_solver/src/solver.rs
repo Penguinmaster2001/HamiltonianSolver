@@ -51,7 +51,8 @@ pub fn solve<T: RealField + Copy, E: Equation<T>>(
         next_state.velocity += derivatives.acceleration * sim_params.time_step;
         next_state.position += (derivatives.velocity
             + (derivatives.acceleration * sim_params.time_step))
-            * sim_params.time_step;
+            * sim_params.time_step
+            / (T::one() + T::one());
         next_state.time += sim_params.time_step;
 
         states.push(next_state);
