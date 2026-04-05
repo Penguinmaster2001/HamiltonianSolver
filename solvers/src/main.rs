@@ -3,10 +3,11 @@ use hamiltonian_solver::{
         Equation,
         newtonian::NewtonianEquation,
     },
+    integrator::euler::EulerIntegrator,
     solver::{
         BodyState,
         SimParameters,
-        solve,
+        Solver,
     },
 };
 use nalgebra::vector;
@@ -27,11 +28,14 @@ fn main()
         velocity: [0.771348221313, 0.0, 0.0].into(),
         time: 0.0,
     };
+    let integrator = EulerIntegrator::new();
+
+    let solver = Solver::new(equation, integrator);
 
     let dts = [0.001, 0.1, 1.0, 2.0, 10.0];
     let mut series = Vec::with_capacity(dts.len());
 
-    let expected_energy = equation.total_energy(&initial_value);
+    let expected_energy = solver.equation.total_energy(&initial_value);
 
     for dt in dts
     {
@@ -39,22 +43,22 @@ fn main()
         let skip = (steps / 10_000).max(1);
 
         println!("Starting {dt}");
-        let points: Vec<(f32, f32)> = solve(
-            steps,
-            &SimParameters { time_step: dt },
-            &equation,
-            &initial_value,
-        )
-        .iter()
-        .map(|s| {
-            // (s.position.x, s.position.y)
-            (
-                s.time,
-                10.0 * analysis::relative_error(expected_energy, equation.total_energy(s)),
-            )
-        })
-        .step_by(skip)
-        .collect();
+        let points: Vec<(f32, f32)> = solver
+            .solve(steps, &initial_value, &SimParameters { time_step: dt })
+            .state_history
+            .iter()
+            .map(|s| {
+                // (s.position.x, s.position.y)
+                (
+                    s.time,
+                    10.0 * analysis::relative_error(
+                        expected_energy,
+                        solver.equation.total_energy(s),
+                    ),
+                )
+            })
+            .step_by(skip)
+            .collect();
 
         let rms = root_mean_square(points.iter().map(|p| p.1), 0.0);
 

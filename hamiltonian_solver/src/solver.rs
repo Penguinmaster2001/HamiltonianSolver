@@ -1,4 +1,9 @@
-use crate::equation::Equation;
+use std::marker::PhantomData;
+
+use crate::{
+    equation::Equation,
+    integrator::Integrator,
+};
 use nalgebra::{
     RealField,
     Vector3,
@@ -6,6 +11,7 @@ use nalgebra::{
 
 
 
+#[derive(Clone, Copy)]
 pub struct SimParameters<T>
 {
     pub time_step: T,
@@ -31,32 +37,58 @@ pub struct BodyDerivatives<T>
 
 
 
-pub fn solve<T: RealField + Copy, E: Equation<T>>(
-    steps: usize,
-    sim_params: &SimParameters<T>,
-    equation: &E,
-    initial_value: &BodyState<T>,
-) -> Vec<BodyState<T>>
+pub struct Solver<T, E: Equation<T>, I: Integrator<T>>
 {
-    let mut states = Vec::with_capacity(steps);
+    pub equation: E,
+    pub integrator: I,
+    _numerical_type: std::marker::PhantomData<T>,
+}
 
-    states.push(*initial_value);
 
-    for _ in 0..steps
+
+pub struct SimResult<T>
+{
+    pub state_history: Vec<BodyState<T>>,
+    pub sim_params: SimParameters<T>,
+}
+
+
+
+impl<T: RealField + Copy, E: Equation<T>, I: Integrator<T>> Solver<T, E, I>
+{
+    pub fn new(equation: E, integrator: I) -> Self
     {
-        let prev_state = states.last().expect("Should have initial state.");
-        let derivatives = equation.test_point(prev_state);
-        let mut next_state = *prev_state;
-
-        next_state.velocity += derivatives.acceleration * sim_params.time_step;
-        next_state.position += (derivatives.velocity
-            + (derivatives.acceleration * sim_params.time_step))
-            * sim_params.time_step
-            / (T::one() + T::one());
-        next_state.time += sim_params.time_step;
-
-        states.push(next_state);
+        Self {
+            equation,
+            integrator,
+            _numerical_type: PhantomData,
+        }
     }
 
-    states
+
+
+    pub fn solve(
+        &self,
+        steps: usize,
+        initial_value: &BodyState<T>,
+        sim_params: &SimParameters<T>,
+    ) -> SimResult<T>
+    {
+        let mut states = Vec::with_capacity(steps);
+
+        states.push(*initial_value);
+
+        for _ in 0..steps
+        {
+            states.push(
+                self.integrator
+                    .integrate(&states, &self.equation, sim_params),
+            );
+        }
+
+        SimResult {
+            state_history: states,
+            sim_params: *sim_params,
+        }
+    }
 }

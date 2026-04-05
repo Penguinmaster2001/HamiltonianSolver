@@ -1,0 +1,23 @@
+use crate::{
+    equation::Equation,
+    solver::{
+        BodyState,
+        SimParameters,
+    },
+};
+
+
+
+pub mod euler;
+
+
+
+pub trait Integrator<T>
+{
+    fn integrate<E: Equation<T>>(
+        &self,
+        previous_states: &[crate::solver::BodyState<T>],
+        equation: &E,
+        sim_params: &SimParameters<T>,
+    ) -> BodyState<T>;
+}
