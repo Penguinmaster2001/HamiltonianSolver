@@ -1,5 +1,3 @@
-use std::marker::PhantomData;
-
 use crate::{
     equation::Equation,
     integrator::Integrator,
@@ -37,15 +35,6 @@ pub struct BodyDerivatives<T>
 
 
 
-pub struct Solver<T, E: Equation<T>, I: Integrator<T>>
-{
-    pub equation: E,
-    pub integrator: I,
-    _numerical_type: std::marker::PhantomData<T>,
-}
-
-
-
 pub struct SimResult<T>
 {
     pub state_history: Vec<BodyState<T>>,
@@ -54,41 +43,25 @@ pub struct SimResult<T>
 
 
 
-impl<T: RealField + Copy, E: Equation<T>, I: Integrator<T>> Solver<T, E, I>
+pub fn solve<T: RealField + Copy, E: Equation<T>, I: Integrator<T>>(
+    steps: usize,
+    initial_value: &BodyState<T>,
+    sim_params: &SimParameters<T>,
+    integrator: &I,
+    equation: &E,
+) -> SimResult<T>
 {
-    pub fn new(equation: E, integrator: I) -> Self
+    let mut states = Vec::with_capacity(steps);
+
+    states.push(*initial_value);
+
+    for _ in 0..steps
     {
-        Self {
-            equation,
-            integrator,
-            _numerical_type: PhantomData,
-        }
+        states.push(integrator.integrate(&states, equation, sim_params));
     }
 
-
-
-    pub fn solve(
-        &self,
-        steps: usize,
-        initial_value: &BodyState<T>,
-        sim_params: &SimParameters<T>,
-    ) -> SimResult<T>
-    {
-        let mut states = Vec::with_capacity(steps);
-
-        states.push(*initial_value);
-
-        for _ in 0..steps
-        {
-            states.push(
-                self.integrator
-                    .integrate(&states, &self.equation, sim_params),
-            );
-        }
-
-        SimResult {
-            state_history: states,
-            sim_params: *sim_params,
-        }
+    SimResult {
+        state_history: states,
+        sim_params: *sim_params,
     }
 }

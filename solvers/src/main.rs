@@ -3,11 +3,14 @@ use hamiltonian_solver::{
         Equation,
         newtonian::NewtonianEquation,
     },
-    integrator::euler::EulerIntegrator,
+    integrator::{
+        euler::EulerIntegrator,
+        rk4::Rk4Integrator,
+    },
     solver::{
         BodyState,
         SimParameters,
-        Solver,
+        solve,
     },
 };
 use nalgebra::vector;
@@ -30,41 +33,75 @@ fn main()
     };
     let integrator = EulerIntegrator::new();
 
-    let solver = Solver::new(equation, integrator);
-
-    let dts = [0.001, 0.1, 1.0, 2.0, 10.0];
+    let dts = [0.001, 0.1, 1.0];
     let mut series = Vec::with_capacity(dts.len());
 
-    let expected_energy = solver.equation.total_energy(&initial_value);
+    let expected_energy = equation.total_energy(&initial_value);
 
     for dt in dts
     {
-        let steps = (1000.0 / dt) as usize;
+        let steps = (10000.0 / dt) as usize;
         let skip = (steps / 10_000).max(1);
 
         println!("Starting {dt}");
-        let points: Vec<(f32, f32)> = solver
-            .solve(steps, &initial_value, &SimParameters { time_step: dt })
-            .state_history
-            .iter()
-            .map(|s| {
-                // (s.position.x, s.position.y)
-                (
-                    s.time,
-                    10.0 * analysis::relative_error(
-                        expected_energy,
-                        solver.equation.total_energy(s),
-                    ),
-                )
-            })
-            .step_by(skip)
-            .collect();
+        let points: Vec<(f32, f32)> = solve(
+            steps,
+            &initial_value,
+            &SimParameters { time_step: dt },
+            &integrator,
+            &equation,
+        )
+        .state_history
+        .iter()
+        .map(|s| {
+            // (s.position.x, s.position.y)
+            (
+                s.time,
+                analysis::relative_error(expected_energy, equation.total_energy(s)),
+            )
+        })
+        .step_by(skip)
+        .collect();
 
         let rms = root_mean_square(points.iter().map(|p| p.1), 0.0);
 
-        series.push((format!("{}", dt), points));
+        series.push((format!("{} Euler", dt), points));
 
-        println!("Finished {dt}, RMS: {rms}");
+        println!("Finished {dt} Euler, RMS: {rms}");
+    }
+
+    let integrator = Rk4Integrator::new();
+
+    for dt in dts
+    {
+        let steps = (10000.0 / dt) as usize;
+        let skip = (steps / 10_000).max(1);
+
+        println!("Starting {dt}");
+        let points: Vec<(f32, f32)> = solve(
+            steps,
+            &initial_value,
+            &SimParameters { time_step: dt },
+            &integrator,
+            &equation,
+        )
+        .state_history
+        .iter()
+        .map(|s| {
+            // (s.position.x, s.position.y)
+            (
+                s.time,
+                analysis::relative_error(expected_energy, equation.total_energy(s)),
+            )
+        })
+        .step_by(skip)
+        .collect();
+
+        let rms = root_mean_square(points.iter().map(|p| p.1), 0.0);
+
+        series.push((format!("{} rk4", dt), points));
+
+        println!("Finished {dt} rk4, RMS: {rms}");
     }
 
     let spectrum = Spectrum::from_srgb(&[
@@ -77,5 +114,5 @@ fn main()
     ]);
 
     println!("Plotting");
-    plotting::plot_multiple(&series, &spectrum).unwrap();
+    plotting::plot_multiple(&series, &spectrum, (1.0, 100.0)).unwrap();
 }

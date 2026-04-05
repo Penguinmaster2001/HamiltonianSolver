@@ -44,6 +44,7 @@ pub fn plot(points: Vec<(f64, f64)>) -> Result<(), Box<dyn std::error::Error>>
 pub fn plot_multiple<T: Into<f64> + Copy>(
     series: &[(String, Vec<(T, T)>)],
     spectrum: &Spectrum,
+    scale: (T, T),
 ) -> Result<(), Box<dyn std::error::Error>>
 {
     let series: Vec<(String, Vec<(f64, f64)>)> = series
@@ -84,6 +85,11 @@ pub fn plot_multiple<T: Into<f64> + Copy>(
             long_resolution,
         )
     };
+
+    let size = (
+        (scale.0.into() * size.0 as f64) as _,
+        (scale.1.into() * size.1 as f64) as _,
+    );
 
     let root = SVGBackend::new("plots/0.svg", size).into_drawing_area();
     root.fill(&WHITE)?;
