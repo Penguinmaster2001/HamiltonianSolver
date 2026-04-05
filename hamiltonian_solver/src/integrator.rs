@@ -10,6 +10,7 @@ use crate::{
 
 pub mod euler;
 pub mod rk4;
+pub mod velocity_verlet_integrator;
 
 
 

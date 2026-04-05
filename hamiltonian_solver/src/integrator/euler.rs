@@ -44,7 +44,7 @@ impl<T: RealField + Copy> Integrator<T> for EulerIntegrator
     ) -> BodyState<T>
     {
         let prev_state = previous_states.last().expect("Should have initial state.");
-        let derivatives = equation.test_point(prev_state);
+        let derivatives = equation.derivatives(prev_state);
         let mut next_state = *prev_state;
 
         next_state.velocity += derivatives.acceleration * sim_params.time_step;

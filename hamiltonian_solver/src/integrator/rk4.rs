@@ -47,28 +47,28 @@ impl<T: RealField + Copy> Integrator<T> for Rk4Integrator
         let two = T::one() + T::one();
         let six = two + two + two;
 
-        let k1 = equation.test_point(y0);
+        let k1 = equation.derivatives(y0);
 
         let y1 = BodyState {
             position: y0.position + k1.velocity * half,
             velocity: y0.velocity + k1.acceleration * half,
             time: y0.time + half,
         };
-        let k2 = equation.test_point(&y1);
+        let k2 = equation.derivatives(&y1);
 
         let y2 = BodyState {
             position: y0.position + k2.velocity * half,
             velocity: y0.velocity + k2.acceleration * half,
             time: y0.time + half,
         };
-        let k3 = equation.test_point(&y2);
+        let k3 = equation.derivatives(&y2);
 
         let y3 = BodyState {
             position: y0.position + k3.velocity * h,
             velocity: y0.velocity + k3.acceleration * h,
             time: y0.time + h,
         };
-        let k4 = equation.test_point(&y3);
+        let k4 = equation.derivatives(&y3);
 
         BodyState {
             position: y0.position

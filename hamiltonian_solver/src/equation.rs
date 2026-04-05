@@ -11,7 +11,7 @@ pub mod newtonian;
 
 pub trait Equation<T>
 {
-    fn test_point(&self, state: &BodyState<T>) -> BodyDerivatives<T>;
+    fn derivatives(&self, state: &BodyState<T>) -> BodyDerivatives<T>;
 
-    fn total_energy(&self, state: &BodyState<T>) -> T;
+    fn invariant(&self, state: &BodyState<T>) -> T;
 }

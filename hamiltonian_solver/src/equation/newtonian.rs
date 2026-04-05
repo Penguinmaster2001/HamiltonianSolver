@@ -28,7 +28,7 @@ impl<T> NewtonianEquation<T>
 
 impl<T: RealField + Copy> Equation<T> for NewtonianEquation<T>
 {
-    fn test_point(&self, state: &BodyState<T>) -> BodyDerivatives<T>
+    fn derivatives(&self, state: &BodyState<T>) -> BodyDerivatives<T>
     {
         let mag = state.position.norm();
 
@@ -40,7 +40,7 @@ impl<T: RealField + Copy> Equation<T> for NewtonianEquation<T>
 
 
 
-    fn total_energy(&self, state: &BodyState<T>) -> T
+    fn invariant(&self, state: &BodyState<T>) -> T
     {
         let grav_potential = -self.mass / state.position.norm();
 
