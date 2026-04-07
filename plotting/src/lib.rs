@@ -69,7 +69,7 @@ pub fn plot_multiple<T: Into<f64> + Copy>(
         },
     );
 
-    let long_resolution = 2048;
+    let long_resolution = 2 * 2048;
     let (len_x, len_y) = (max_x - min_x, max_y - min_y);
     let size = if len_x > len_y
     {

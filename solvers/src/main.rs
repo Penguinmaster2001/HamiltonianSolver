@@ -1,113 +1,70 @@
 use hamiltonian_solver::{
     equation::{
-        Equation,
-        newtonian::NewtonianEquation,
+        general_relativity::GrEquation,
+        schwarzschild::Schwarzschild,
     },
     integrator::{
         euler::EulerIntegrator,
         rk4::Rk4Integrator,
         velocity_verlet_integrator::VelocityVerletIntegrator,
     },
-    solver::{
-        BodyState,
-        SimParameters,
-        solve,
-    },
+    solver::BodyState,
 };
 use nalgebra::vector;
 use plotting::colors::spectrum::Spectrum;
-use solvers::analysis::{
-    self,
-    root_mean_square,
-};
+use solvers::analysis::dt_series;
 use std::f32;
 
 
 
 fn main()
 {
-    let equation = NewtonianEquation::new(100.0);
+    // let equation = NewtonianEquation::new(100.0);
+    let equation = GrEquation::new(Schwarzschild::new(1.0));
     let initial_value = BodyState {
-        position: [0.0, 50.0, 0.0].into(),
-        velocity: [0.771348221313, 0.0, 0.0].into(),
+        position: [5.0, 0.0, 0.0].into(),
+        velocity: [0.0, 0.01, 0.0].into(),
         time: 0.0,
     };
 
-    let time = 1_000_000.0;
-    let points = 1_000;
+    let time = 100.0;
+    let points = 500_000;
     let time_scale = 100.0;
-    let dts = [0.1, 1.0, 2.0, 5.0, 10.0];
-    let mut series = Vec::with_capacity(dts.len());
+    let dts = [0.01]; // [0.1, 1.0, 2.0, 5.0, 10.0];
+    let mut series = vec![];
 
-    let expected_energy = equation.invariant(&initial_value);
+    series.append(&mut dt_series(
+        &dts,
+        &initial_value,
+        time,
+        time_scale,
+        points,
+        &EulerIntegrator::new(),
+        &equation,
+        "Euler",
+    ));
 
-    let integrator = Rk4Integrator::new();
+    // series.append(&mut dt_series(
+    //     &dts,
+    //     &initial_value,
+    //     time,
+    //     time_scale,
+    //     points,
+    //     &Rk4Integrator::new(),
+    //     &equation,
+    //     "Rk4",
+    // ));
 
-    for dt in dts
-    {
-        let steps = (time / dt) as usize;
-        let skip = (steps / points).max(1);
-
-        println!("Starting {dt}");
-        let points: Vec<(f32, f32)> = solve(
-            steps,
-            &initial_value,
-            &SimParameters { time_step: dt },
-            &integrator,
-            &equation,
-        )
-        .state_history
-        .iter()
-        .step_by(skip)
-        .map(|s| {
-            // (s.position.x, s.position.y)
-            (
-                s.time / time_scale,
-                analysis::relative_error(expected_energy, equation.invariant(s)),
-            )
-        })
-        .collect();
-
-        let rms = root_mean_square(points.iter().map(|p| p.1), 0.0);
-
-        series.push((format!("{} rk4", dt), points));
-
-        println!("Finished {dt} rk4, RMS: {rms}");
-    }
-
-    let integrator = VelocityVerletIntegrator::new();
-
-    for dt in dts
-    {
-        let steps = (time / dt) as usize;
-        let skip = (steps / points).max(1);
-
-        println!("Starting {dt}");
-        let points: Vec<(f32, f32)> = solve(
-            steps,
-            &initial_value,
-            &SimParameters { time_step: dt },
-            &integrator,
-            &equation,
-        )
-        .state_history
-        .iter()
-        .step_by(skip)
-        .map(|s| {
-            // (s.position.x, s.position.y)
-            (
-                s.time / time_scale,
-                analysis::relative_error(expected_energy, equation.invariant(s)),
-            )
-        })
-        .collect();
-
-        let rms = root_mean_square(points.iter().map(|p| p.1), 0.0);
-
-        series.push((format!("{} vv", dt), points));
-
-        println!("Finished {dt} vv, RMS: {rms}");
-    }
+    // series.append(&mut dt_series(
+    //     &dts,
+    //     &initial_value,
+    //     time,
+    //     time_scale,
+    //     points,
+    //     &VelocityVerletIntegrator::new(),
+    //     &equation,
+    //     "Vv",
+    // ));
 
     let spectrum = Spectrum::from_srgb(&[
         vector!(0.0, 0.0, 1.0),
@@ -119,5 +76,6 @@ fn main()
     ]);
 
     println!("Plotting");
-    plotting::plot_multiple(&series, &spectrum, (1.0, 100.0)).unwrap();
+    // plotting::plot_multiple(&series, &spectrum, (1.0, 1000.0)).unwrap();
+    plotting::plot_multiple(&series, &spectrum, (1.0, 1.0)).unwrap();
 }

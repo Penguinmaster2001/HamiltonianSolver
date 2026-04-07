@@ -5,7 +5,9 @@ use crate::solver::{
 
 
 
+pub mod general_relativity;
 pub mod newtonian;
+pub mod schwarzschild;
 
 
 
