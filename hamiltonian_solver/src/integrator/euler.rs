@@ -1,6 +1,13 @@
 use crate::{
     equation::Equation,
-    integrator::Integrator,
+    hamiltonian_system::{
+        HamiltonianSystem,
+        PhaseState,
+    },
+    integrator::{
+        HamiltonianIntegrator,
+        Integrator,
+    },
     solver::{
         BodyState,
         SimParameters,
@@ -58,5 +65,51 @@ impl<T: RealField + Copy> Integrator<T> for EulerIntegrator
         next_state.time += sim_params.time_step;
 
         next_state
+    }
+}
+
+
+
+pub struct HamiltonianEulerIntegrator;
+
+
+
+impl HamiltonianEulerIntegrator
+{
+    pub fn new() -> Self
+    {
+        Self {}
+    }
+}
+
+
+
+impl Default for HamiltonianEulerIntegrator
+{
+    fn default() -> Self
+    {
+        Self::new()
+    }
+}
+
+
+
+impl<T: RealField + Copy, const N: usize> HamiltonianIntegrator<T, N> for HamiltonianEulerIntegrator
+{
+    fn integrate<S: HamiltonianSystem<T, N>>(
+        &self,
+        previous_states: &[PhaseState<T, N>],
+        system: &S,
+        dt: T,
+    ) -> PhaseState<T, N>
+    {
+        let prev = previous_states.last().expect("Should have initial state.");
+        let deriv = system.rhs(prev);
+
+        PhaseState {
+            q: prev.q + deriv.dq * dt,
+            p: prev.p + deriv.dp * dt,
+            t: prev.t + dt,
+        }
     }
 }

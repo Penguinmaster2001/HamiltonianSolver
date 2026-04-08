@@ -4,7 +4,6 @@ use nalgebra::{
     RealField,
     Vector4,
     matrix,
-    vector,
 };
 
 
@@ -28,26 +27,67 @@ impl<T> Schwarzschild<T>
 
 impl<T: RealField + Copy> Metric<T> for Schwarzschild<T>
 {
-    // (t, r, phi, theta)
-    fn hamiltonian_gradient(&self, x: &Vector4<T>, p: &Vector4<T>) -> Vector4<T>
+    fn inverse_metric(&self, x: &Vector4<T>) -> Matrix4<T>
     {
-        vector!(
-            p.x / (T::one() - (self.s_radius / x.y)),
-            ((self.s_radius / x.y) - T::one()),
-            -p.z / (x.y * x.y),
-            T::zero()
-        )
-    }
+        let r = x[1];
+        let theta = x[2];
 
+        let f = T::one() - self.s_radius / r;
+        let r2 = r * r;
+        let sin_theta = theta.sin();
+        let sin2 = sin_theta * sin_theta;
 
-
-    fn inverse_matrix(&self, x: &Vector4<T>) -> Matrix4<T>
-    {
         matrix![
-            (T::one() - (self.s_radius / x.y)).recip(), T::zero(), T::zero(), T::zero();
-            T::zero(), (self.s_radius / x.y) - T::one(), T::zero(), T::zero();
-            T::zero(), T::zero(), -(x.z.sin() * x.z.sin()), T::zero();
-            T::zero(), T::zero(), T::zero(), T::one();
+            f.recip(),   T::zero(),   T::zero(),       T::zero();
+            T::zero(),  -f,           T::zero(),       T::zero();
+            T::zero(),   T::zero(),  -T::one() / r2,   T::zero();
+            T::zero(),   T::zero(),   T::zero(),      -T::one() / (r2 * sin2);
         ]
     }
+
+
+
+    fn d_inverse_metric(&self, x: &Vector4<T>) -> [Matrix4<T>; 4]
+    {
+        let zero = Matrix4::<T>::zeros();
+
+        let r = x[1];
+        let theta = x[2];
+
+        let rs = self.s_radius;
+        let one = T::one();
+        let f = one - rs / r;
+        let r2 = r * r;
+        let r3 = r2 * r;
+        let sin_theta = theta.sin();
+        let cos_theta = theta.cos();
+        let sin2 = sin_theta * sin_theta;
+        let sin3 = sin2 * sin_theta;
+
+        let d_t = zero;
+        let d_phi = zero;
+
+        let d_r = matrix![
+            -(rs / r2) / (f * f),  T::zero(),  T::zero(),       T::zero();
+             T::zero(),            -(rs / r2), T::zero(),       T::zero();
+             T::zero(),             T::zero(), two::<T>() / r3, T::zero();
+             T::zero(),             T::zero(), T::zero(),       two::<T>() / (r3 * sin2);
+        ];
+
+        let d_theta = matrix![
+            T::zero(), T::zero(), T::zero(), T::zero();
+            T::zero(), T::zero(), T::zero(), T::zero();
+            T::zero(), T::zero(), T::zero(), T::zero();
+            T::zero(), T::zero(), T::zero(), two::<T>() * cos_theta / (r2 * sin3);
+        ];
+
+        [d_t, d_r, d_theta, d_phi]
+    }
+}
+
+
+
+fn two<T: RealField>() -> T
+{
+    T::one() + T::one()
 }

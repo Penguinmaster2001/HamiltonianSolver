@@ -61,3 +61,27 @@ impl<T: RealField + Copy> Integrator<T> for VelocityVerletIntegrator
         next_state
     }
 }
+
+
+
+pub struct HamiltonianVelocityVerletIntegrator;
+
+
+
+impl HamiltonianVelocityVerletIntegrator
+{
+    pub fn new() -> Self
+    {
+        Self {}
+    }
+}
+
+
+
+impl Default for HamiltonianVelocityVerletIntegrator
+{
+    fn default() -> Self
+    {
+        Self::new()
+    }
+}

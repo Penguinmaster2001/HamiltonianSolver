@@ -1,15 +1,13 @@
-use crate::{
-    equation::Equation,
-    solver::{
-        BodyDerivatives,
-        BodyState,
-    },
+use crate::hamiltonian_system::{
+    HamiltonianSystem,
+    PhaseDerivatives,
+    PhaseState,
 };
 use nalgebra::{
     Matrix4,
     RealField,
+    SVector,
     Vector4,
-    vector,
 };
 use std::marker::PhantomData;
 
@@ -17,122 +15,73 @@ use std::marker::PhantomData;
 
 pub trait Metric<T>
 {
-    fn hamiltonian_gradient(&self, x: &Vector4<T>, p: &Vector4<T>) -> Vector4<T>;
+    fn inverse_metric(&self, x: &Vector4<T>) -> Matrix4<T>;
 
-
-
-    fn inverse_matrix(&self, x: &Vector4<T>) -> Matrix4<T>;
+    fn d_inverse_metric(&self, x: &Vector4<T>) -> [Matrix4<T>; 4];
 }
 
 
 
-pub struct GrEquation<T, M: Metric<T>>
+pub struct GrHamiltonian<T, M: Metric<T>>
 {
     metric: M,
-    _numerical_type: PhantomData<T>,
+    _phantom: PhantomData<T>,
 }
 
 
 
-impl<T: RealField + Copy, M: Metric<T>> GrEquation<T, M>
+impl<T: RealField + Copy, M: Metric<T>> GrHamiltonian<T, M>
 {
     pub fn new(metric: M) -> Self
     {
         Self {
             metric,
-            _numerical_type: PhantomData,
+            _phantom: PhantomData,
         }
     }
-
-
-
-    fn four_momentum(&self, state: &BodyState<T>) -> Vector4<T>
-    {
-        let lorentz_factor = (T::one() - state.velocity.norm_squared()).sqrt().recip();
-
-        println!("{lorentz_factor}, {}", state.velocity.norm_squared());
-
-        vector!(
-            T::one(),
-            state.velocity.x,
-            state.velocity.y,
-            state.velocity.z
-        )
-        .scale(lorentz_factor)
-    }
-
-
-
-    fn four_position(&self, state: &BodyState<T>) -> Vector4<T>
-    {
-        vector!(
-            state.time,
-            state.position.x,
-            state.position.y,
-            state.position.z
-        )
-    }
 }
 
 
 
-impl<T: RealField + Copy, M: Metric<T>> Equation<T> for GrEquation<T, M>
+impl<T: RealField + Copy, M: Metric<T>> HamiltonianSystem<T, 4> for GrHamiltonian<T, M>
 {
-    fn derivatives(&self, state: &BodyState<T>) -> BodyDerivatives<T>
+    fn rhs(&self, state: &PhaseState<T, 4>) -> PhaseDerivatives<T, 4>
     {
-        let four_position = self.four_position(state);
-        let four_momentum = self.four_momentum(state);
+        let g_inv = self.metric.inverse_metric(&state.q);
+        let dg_inv = self.metric.d_inverse_metric(&state.q);
 
-        println!("{:?}", four_momentum);
+        let dq = g_inv * state.p;
 
-        BodyDerivatives {
-            velocity: (self.metric.inverse_matrix(&four_position) * four_momentum).xyz(),
-            acceleration: -self
-                .metric
-                .hamiltonian_gradient(&four_position, &four_momentum)
-                .xyz(),
+        let mut dp = SVector::<T, 4>::zeros();
+        let half = T::one() / (T::one() + T::one());
+
+        for mu in 0..4
+        {
+            let v = state.p.transpose() * dg_inv[mu] * state.p;
+            dp[mu] = -half * v[(0, 0)];
         }
+
+        PhaseDerivatives { dq, dp }
     }
 
 
 
-    fn invariant(&self, state: &BodyState<T>) -> T
+    fn hamiltonian(&self, state: &PhaseState<T, 4>) -> T
     {
-        self.four_momentum(state).norm()
-    }
-}
+        let g_inv = self.metric.inverse_metric(&state.q);
+        let half = T::one() / (T::one() + T::one());
 
-
-
-trait Vector4SpaceTimePolarExtension<T>
-{
-    fn proper_time(&mut self) -> &mut T;
-    fn radius(&mut self) -> &mut T;
-    fn phi(&mut self) -> &mut T;
-    fn theta(&mut self) -> &mut T;
-}
-
-
-
-impl<T> Vector4SpaceTimePolarExtension<T> for Vector4<T>
-{
-    fn proper_time(&mut self) -> &mut T
-    {
-        &mut self.data.0[0][0]
+        half * (state.p.transpose() * g_inv * state.p)[(0, 0)]
     }
 
-    fn radius(&mut self) -> &mut T
-    {
-        &mut self.data.0[0][1]
-    }
 
-    fn phi(&mut self) -> &mut T
-    {
-        &mut self.data.0[0][2]
-    }
 
-    fn theta(&mut self) -> &mut T
+    fn invariants(&self, state: &PhaseState<T, 4>) -> Vec<(&'static str, T)>
     {
-        &mut self.data.0[0][3]
+        vec![
+            ("H", self.hamiltonian(state)),
+            ("p_t", state.p[0]),
+            ("p_phi", state.p[3]),
+        ]
     }
 }

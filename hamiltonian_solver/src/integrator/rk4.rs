@@ -1,5 +1,12 @@
 use crate::equation::Equation;
-use crate::integrator::Integrator;
+use crate::hamiltonian_system::{
+    HamiltonianSystem,
+    PhaseState,
+};
+use crate::integrator::{
+    HamiltonianIntegrator,
+    Integrator,
+};
 use crate::solver::{
     BodyState,
     SimParameters,
@@ -80,6 +87,77 @@ impl<T: RealField + Copy> Integrator<T> for Rk4Integrator
                     + k4.acceleration)
                     * (h / six),
             time: y0.time + h,
+        }
+    }
+}
+
+
+
+pub struct HamiltonianRk4Integrator;
+
+
+
+impl HamiltonianRk4Integrator
+{
+    pub fn new() -> Self
+    {
+        Self {}
+    }
+}
+
+
+
+impl Default for HamiltonianRk4Integrator
+{
+    fn default() -> Self
+    {
+        Self::new()
+    }
+}
+
+
+
+impl<T: RealField + Copy, const N: usize> HamiltonianIntegrator<T, N> for HamiltonianRk4Integrator
+{
+    fn integrate<S: HamiltonianSystem<T, N>>(
+        &self,
+        previous_states: &[PhaseState<T, N>],
+        system: &S,
+        dt: T,
+    ) -> PhaseState<T, N>
+    {
+        let y0 = previous_states.last().expect("Should have initial state.");
+        let half = dt / (T::one() + T::one());
+        let two = T::one() + T::one();
+        let six = two + two + two;
+
+        let k1 = system.rhs(y0);
+
+        let y1 = PhaseState {
+            q: y0.q + k1.dq * half,
+            p: y0.p + k1.dp * half,
+            t: y0.t + half,
+        };
+        let k2 = system.rhs(&y1);
+
+        let y2 = PhaseState {
+            q: y0.q + k2.dq * half,
+            p: y0.p + k2.dp * half,
+            t: y0.t + half,
+        };
+        let k3 = system.rhs(&y2);
+
+        let y3 = PhaseState {
+            q: y0.q + k3.dq * dt,
+            p: y0.p + k3.dp * dt,
+            t: y0.t + dt,
+        };
+        let k4 = system.rhs(&y3);
+
+        PhaseState {
+            q: y0.q + (k1.dq + k2.dq * two + k3.dq * two + k4.dq) * (dt / six),
+            p: y0.p + (k1.dp + k2.dp * two + k3.dp * two + k4.dp) * (dt / six),
+            t: y0.t + dt,
         }
     }
 }

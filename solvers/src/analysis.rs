@@ -1,8 +1,10 @@
 use hamiltonian_solver::{
-    equation::Equation,
-    integrator::Integrator,
+    hamiltonian_system::{
+        HamiltonianSystem,
+        PhaseState,
+    },
+    integrator::HamiltonianIntegrator,
     solver::{
-        BodyState,
         SimParameters,
         solve,
     },
@@ -35,56 +37,51 @@ pub fn root_mean_square<T: RealField + Copy, I: Iterator<Item = T>>(data: I, inv
 
 
 
-type NT = f64;
+pub type NT = f64;
 
 
 
-pub fn dt_series<E: Equation<NT>, I: Integrator<NT>>(
-    dts: &[NT],
-    initial_value: &BodyState<NT>,
-    time: NT,
-    time_scale: NT,
-    num_points: usize,
-    integrator: &I,
-    equation: &E,
-    name: &str,
-) -> Vec<(String, Vec<(NT, NT)>)>
+pub struct SeriesParams<T, const N: usize, H: HamiltonianSystem<NT, N>>
 {
-    let invariant = equation.invariant(initial_value);
+    pub initial_value: PhaseState<T, N>,
+    pub end_time: T,
+    pub system: H,
+    pub num_points: usize,
+}
+
+
+
+pub fn dt_series<H, I, G>(
+    dts: &[NT],
+    params: &SeriesParams<NT, 4, H>,
+    integrator: &I,
+    point_generator: &G,
+    name: &'static str,
+) -> Vec<(String, Vec<(NT, NT)>)>
+where
+    H: HamiltonianSystem<NT, 4>,
+    I: HamiltonianIntegrator<NT, 4>,
+    G: Fn(&PhaseState<NT, 4>) -> Option<(NT, NT)>,
+{
+    // let invariant = equation.invariant(initial_value);
     let mut series = vec![];
     for &dt in dts
     {
-        let steps = (time / dt) as usize;
-        let skip = (steps / num_points).max(1);
+        let steps = (params.end_time / dt) as usize;
+        let skip = (steps / params.num_points).max(1);
 
         println!("Starting {dt} {name}");
         let points: Vec<(NT, NT)> = solve(
             steps,
-            initial_value,
+            &params.initial_value,
             &SimParameters { time_step: dt },
             integrator,
-            equation,
+            &params.system,
         )
         .state_history
         .iter()
         .step_by(skip)
-        .map_while(|s| {
-            if s.position.x < 200.0
-            {
-                Some((
-                    s.position.x * s.position.y.sin(),
-                    s.position.x * s.position.y.cos(),
-                ))
-                // (
-                //     s.time / time_scale,
-                //     relative_error(invariant, equation.invariant(s)),
-                // )
-            }
-            else
-            {
-                None
-            }
-        })
+        .map_while(point_generator)
         .collect();
 
         let rms = root_mean_square(points.iter().map(|p| p.1), 0.0);

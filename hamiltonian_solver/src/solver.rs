@@ -1,6 +1,9 @@
 use crate::{
-    equation::Equation,
-    integrator::Integrator,
+    hamiltonian_system::{
+        HamiltonianSystem,
+        PhaseState,
+    },
+    integrator::HamiltonianIntegrator,
 };
 use nalgebra::{
     RealField,
@@ -35,21 +38,21 @@ pub struct BodyDerivatives<T>
 
 
 
-pub struct SimResult<T>
+pub struct SimResult<T, const N: usize>
 {
-    pub state_history: Vec<BodyState<T>>,
+    pub state_history: Vec<PhaseState<T, N>>,
     pub sim_params: SimParameters<T>,
 }
 
 
 
-pub fn solve<T: RealField + Copy, E: Equation<T>, I: Integrator<T>>(
+pub fn solve<T: RealField + Copy, E: HamiltonianSystem<T, 4>, I: HamiltonianIntegrator<T, 4>>(
     steps: usize,
-    initial_value: &BodyState<T>,
+    initial_value: &PhaseState<T, 4>,
     sim_params: &SimParameters<T>,
     integrator: &I,
     equation: &E,
-) -> SimResult<T>
+) -> SimResult<T, 4>
 {
     let mut states = Vec::with_capacity(steps);
 
@@ -57,7 +60,8 @@ pub fn solve<T: RealField + Copy, E: Equation<T>, I: Integrator<T>>(
 
     for _ in 0..steps
     {
-        states.push(integrator.integrate(&states, equation, sim_params));
+        let state = integrator.integrate(&states, equation, sim_params.time_step);
+        states.push(state);
     }
 
     SimResult {
