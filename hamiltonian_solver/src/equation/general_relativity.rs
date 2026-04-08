@@ -22,6 +22,7 @@ pub trait Metric<T>
 
 
 
+#[derive(Debug)]
 pub struct GrHamiltonian<T, M: Metric<T>>
 {
     metric: M,

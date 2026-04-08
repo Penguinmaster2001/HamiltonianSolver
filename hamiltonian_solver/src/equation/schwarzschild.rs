@@ -8,6 +8,7 @@ use nalgebra::{
 
 
 
+#[derive(Debug)]
 pub struct Schwarzschild<T>
 {
     pub s_radius: T,
@@ -68,10 +69,10 @@ impl<T: RealField + Copy> Metric<T> for Schwarzschild<T>
         let d_phi = zero;
 
         let d_r = matrix![
-            -(rs / r2) / (f * f),  T::zero(),  T::zero(),       T::zero();
-             T::zero(),            -(rs / r2), T::zero(),       T::zero();
-             T::zero(),             T::zero(), two::<T>() / r3, T::zero();
-             T::zero(),             T::zero(), T::zero(),       two::<T>() / (r3 * sin2);
+            -(rs / r2) / (f * f),  T::zero(),   T::zero(),       T::zero();
+             T::zero(),            -(rs / r2),  T::zero(),       T::zero();
+             T::zero(),             T::zero(), -two::<T>() / r3, T::zero();
+             T::zero(),             T::zero(),  T::zero(),       two::<T>() / (r3 * sin2);
         ];
 
         let d_theta = matrix![

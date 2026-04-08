@@ -62,6 +62,10 @@ pub fn solve<T: RealField + Copy, E: HamiltonianSystem<T, 4>, I: HamiltonianInte
     {
         let state = integrator.integrate(&states, equation, sim_params.time_step);
         states.push(state);
+        if state.q[1] < T::one() + T::one()
+        {
+            break;
+        }
     }
 
     SimResult {

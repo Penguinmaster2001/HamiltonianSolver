@@ -41,6 +41,7 @@ pub type NT = f64;
 
 
 
+#[derive(Debug)]
 pub struct SeriesParams<T, const N: usize, H: HamiltonianSystem<NT, N>>
 {
     pub initial_value: PhaseState<T, N>,
@@ -68,27 +69,36 @@ where
     for &dt in dts
     {
         let steps = (params.end_time / dt) as usize;
-        let skip = (steps / params.num_points).max(1);
 
         println!("Starting {dt} {name}");
-        let points: Vec<(NT, NT)> = solve(
+        let result = solve(
             steps,
             &params.initial_value,
             &SimParameters { time_step: dt },
             integrator,
             &params.system,
-        )
-        .state_history
-        .iter()
-        .step_by(skip)
-        .map_while(point_generator)
-        .collect();
+        );
+
+        let skip = (result.state_history.len() / params.num_points).max(1);
+
+        let points: Vec<(NT, NT)> = result
+            .state_history
+            .iter()
+            .step_by(skip)
+            .map_while(point_generator)
+            .collect();
 
         let rms = root_mean_square(points.iter().map(|p| p.1), 0.0);
 
-        series.push((format!("{} {}", dt, name), points));
+        println!(
+            "Finished {dt} {name}, RMS: {rms}, points plotted: {}, last point: {:?}, last state: {:?}, integration steps: {}, plot skip length: {skip}",
+            points.len(),
+            points.last(),
+            result.state_history.last(),
+            result.state_history.len(),
+        );
 
-        println!("Finished {dt} {name}, RMS: {rms}");
+        series.push((format!("{} {}", dt, name), points));
     }
 
     series

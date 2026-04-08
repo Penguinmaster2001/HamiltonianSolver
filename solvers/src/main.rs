@@ -3,14 +3,20 @@ use hamiltonian_solver::{
         general_relativity::GrHamiltonian,
         schwarzschild::Schwarzschild,
     },
-    hamiltonian_system::PhaseState,
+    hamiltonian_system::{
+        HamiltonianSystem,
+        PhaseState,
+    },
     integrator::{
         euler::HamiltonianEulerIntegrator,
         implicit_midpoint_integrator::ImplicitMidpointIntegrator,
         rk4::HamiltonianRk4Integrator,
     },
 };
-use nalgebra::vector;
+use nalgebra::{
+    Vector4,
+    vector,
+};
 use plotting::colors::spectrum::Spectrum;
 use solvers::analysis::{
     NT,
@@ -29,24 +35,46 @@ use std::{
 
 
 
+fn schwarzschild_initial_conditions(rs: NT, r0: NT, l: NT, pr0: NT) -> (Vector4<NT>, Vector4<NT>)
+{
+    let f = 1.0 - rs / r0;
+
+    let h_kin = f * pr0 * pr0 / 2.0 + l * l / (2.0 * r0 * r0);
+    let pt_corrected = -(2.0 * (h_kin + 0.5) * f).sqrt();
+
+    let q = vector![0.0, r0, f64::consts::FRAC_PI_2, 0.0];
+    let p = vector![pt_corrected, pr0, 0.0, l];
+
+    (q, p)
+}
+
+
+
 fn main()
 {
-    let dts = [0.001]; // [0.1, 1.0, 2.0, 5.0, 10.0];
+    let dts = [0.1, 1.0, 2.0, 5.0, 10.0];
     let mut series = vec![];
+
+    let rs = 2.0;
+    let (q0, p0) = schwarzschild_initial_conditions(rs, 20.0, 4.0, 0.0);
 
     let params = SeriesParams {
         initial_value: PhaseState {
-            q: [0.0, 14.0, f64::consts::FRAC_PI_2, 0.0].into(),
-            p: vector![-0.95, 0.0, 0.0, 4.0],
+            q: q0,
+            p: p0,
             t: 0.0,
         },
         end_time: 1_000.0,
-        system: GrHamiltonian::new(Schwarzschild::new(2.0)),
+        system: GrHamiltonian::new(Schwarzschild::new(rs)),
         num_points: 10_000,
     };
 
+    println!("Params: {params:?}");
+    println!("H0 = {}", params.system.hamiltonian(&params.initial_value));
+
     let cartesian_point = |s: &PhaseState<NT, 4>| {
-        if s.q[1] > 2.0
+        if true
+        // s.q[1] > 2.0
         {
             let (sin, cos) = s.q[3].sin_cos();
             let point = (s.q[1] * sin, s.q[1] * cos);
@@ -54,6 +82,7 @@ fn main()
         }
         else
         {
+            println!("Under R_s");
             None
         }
     };
@@ -80,7 +109,7 @@ fn main()
     series.append(&mut dt_series(
         &dts,
         &params,
-        &ImplicitMidpointIntegrator::new(1e-8, 100_000),
+        &ImplicitMidpointIntegrator::new(1e-12, 100, HamiltonianEulerIntegrator::new()),
         &cartesian_point,
         "Mid",
     ));

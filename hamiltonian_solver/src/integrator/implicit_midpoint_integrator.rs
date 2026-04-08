@@ -5,46 +5,49 @@ use crate::{
     },
     integrator::HamiltonianIntegrator,
 };
+use core::slice;
 use nalgebra::RealField;
 
 
 
-pub struct ImplicitMidpointIntegrator<T>
+pub struct ImplicitMidpointIntegrator<T, const N: usize, I: HamiltonianIntegrator<T, N>>
 {
     pub tolerance: T,
     pub max_iterations: usize,
+    pub prediction_integrator: I,
 }
 
 
 
-impl<T: RealField + Copy> ImplicitMidpointIntegrator<T>
+impl<T: RealField + Copy, const N: usize, I: HamiltonianIntegrator<T, N>>
+    ImplicitMidpointIntegrator<T, N, I>
 {
-    pub fn new(tolerance: T, max_iterations: usize) -> Self
+    pub fn new(tolerance: T, max_iterations: usize, prediction_integrator: I) -> Self
     {
         Self {
             tolerance,
             max_iterations,
+            prediction_integrator,
         }
     }
-}
 
 
-
-impl<T: RealField + Copy> Default for ImplicitMidpointIntegrator<T>
-{
-    fn default() -> Self
+    fn predictor<S: HamiltonianSystem<T, N>>(
+        &self,
+        system: &S,
+        y_n: &PhaseState<T, N>,
+        dt: T,
+    ) -> PhaseState<T, N>
     {
-        Self {
-            tolerance: nalgebra::convert(1.0e-12f64),
-            max_iterations: 32,
-        }
+        self.prediction_integrator
+            .integrate(slice::from_ref(y_n), system, dt)
     }
 }
 
 
 
-impl<T: RealField + Copy, const N: usize> HamiltonianIntegrator<T, N>
-    for ImplicitMidpointIntegrator<T>
+impl<T: RealField + Copy, const N: usize, I: HamiltonianIntegrator<T, N>>
+    HamiltonianIntegrator<T, N> for ImplicitMidpointIntegrator<T, N, I>
 {
     fn integrate<S: HamiltonianSystem<T, N>>(
         &self,
@@ -54,23 +57,16 @@ impl<T: RealField + Copy, const N: usize> HamiltonianIntegrator<T, N>
     ) -> PhaseState<T, N>
     {
         let y_n = previous_states.last().expect("Should have initial state.");
-        let half = dt / (T::one() + T::one());
+        let half = (T::one() + T::one()).recip();
+        let half_step = half * dt;
+        let mut y_next = self.predictor(system, y_n, dt);
 
-        let f_n = system.rhs(y_n);
-
-        let mut y_next = PhaseState {
-            q: y_n.q + f_n.dq * dt,
-            p: y_n.p + f_n.dp * dt,
-            t: y_n.t + dt,
-        };
-
-        let mut converged = false;
-        for i in 0..self.max_iterations
+        for _ in 0..self.max_iterations
         {
             let midpoint = PhaseState {
                 q: (y_n.q + y_next.q) * half,
                 p: (y_n.p + y_next.p) * half,
-                t: y_n.t + half,
+                t: y_n.t + half_step,
             };
 
             let f_mid = system.rhs(&midpoint);
@@ -81,22 +77,15 @@ impl<T: RealField + Copy, const N: usize> HamiltonianIntegrator<T, N>
                 t: y_n.t + dt,
             };
 
-            let q_err = (updated.q - y_next.q).norm();
-            let p_err = (updated.p - y_next.p).norm();
+            let res_q = updated.q - y_n.q - f_mid.dq * dt;
+            let res_p = updated.p - y_n.p - f_mid.dp * dt;
+            let res_norm = res_q.norm().max(res_p.norm());
 
             y_next = updated;
-
-            if q_err <= self.tolerance && p_err <= self.tolerance
+            if res_norm <= self.tolerance
             {
-                println!("Converged: {i}");
-                converged = true;
                 break;
             }
-        }
-
-        if !converged
-        {
-            println!("No convergence");
         }
 
         y_next
