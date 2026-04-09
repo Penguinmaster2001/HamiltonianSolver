@@ -6,6 +6,7 @@ use hamiltonian_solver::{
     integrator::HamiltonianIntegrator,
     solver::{
         SimParameters,
+        SimResult,
         solve,
     },
 };
@@ -42,35 +43,35 @@ pub type NT = f64;
 
 
 #[derive(Debug)]
-pub struct SeriesParams<T, const N: usize, H: HamiltonianSystem<NT, N>>
+pub struct SeriesParams<T, const N: usize, H: HamiltonianSystem<T, N>>
 {
     pub initial_value: PhaseState<T, N>,
     pub end_time: T,
     pub system: H,
-    pub num_points: usize,
+    pub num_points: Option<usize>,
 }
 
 
 
-pub fn dt_series<H, I, G>(
+pub fn dt_series<H, I, G, O>(
     dts: &[NT],
     params: &SeriesParams<NT, 4, H>,
     integrator: &I,
-    point_generator: &G,
+    operation: &G,
     name: &'static str,
-) -> Vec<(String, Vec<(NT, NT)>)>
+) -> Vec<(String, Vec<O>)>
 where
     H: HamiltonianSystem<NT, 4>,
     I: HamiltonianIntegrator<NT, 4>,
-    G: Fn(&PhaseState<NT, 4>) -> Option<(NT, NT)>,
+    G: Fn(&PhaseState<NT, 4>, &SeriesParams<NT, 4, H>) -> Option<O>,
 {
-    // let invariant = equation.invariant(initial_value);
     let mut series = vec![];
     for &dt in dts
     {
         let steps = (params.end_time / dt) as usize;
 
         println!("Starting {dt} {name}");
+
         let result = solve(
             steps,
             &params.initial_value,
@@ -79,27 +80,89 @@ where
             &params.system,
         );
 
-        let skip = (result.state_history.len() / params.num_points).max(1);
+        println!("Processing {dt} {name}");
 
-        let points: Vec<(NT, NT)> = result
-            .state_history
-            .iter()
-            .step_by(skip)
-            .map_while(point_generator)
-            .collect();
+        let points: Vec<O> = if let Some(num_points) = params.num_points
+        {
+            let skip = (result.state_history.len() / num_points).max(1);
+            write_csv(
+                &format!("plots/{dt}_{name}.csv"),
+                &result,
+                &params.system,
+                name,
+                dt,
+                skip,
+            );
 
-        let rms = root_mean_square(points.iter().map(|p| p.1), 0.0);
+            result
+                .state_history
+                .iter()
+                .step_by(skip)
+                .map_while(|s| operation(s, params))
+                .collect()
+        }
+        else
+        {
+            result
+                .state_history
+                .iter()
+                .map_while(|s| operation(s, params))
+                .collect()
+        };
 
-        println!(
-            "Finished {dt} {name}, RMS: {rms}, points plotted: {}, last point: {:?}, last state: {:?}, integration steps: {}, plot skip length: {skip}",
-            points.len(),
-            points.last(),
-            result.state_history.last(),
-            result.state_history.len(),
-        );
+        println!("Done {dt} {name}");
 
         series.push((format!("{} {}", dt, name), points));
     }
 
+
     series
+}
+
+
+
+pub fn write_csv<T, const N: usize, H>(
+    filename: &str,
+    result: &SimResult<T, N>,
+    system: &H,
+    method: &str,
+    dt: T,
+    skip: usize,
+) where
+    T: RealField + Copy + std::fmt::Display,
+    H: HamiltonianSystem<T, N>,
+{
+    use std::io::Write;
+    let mut f = std::fs::File::create(filename).unwrap();
+    writeln!(f, "method,dt,step,tau,r,phi,x,y,H,H_err,p_t,p_phi").unwrap();
+
+    let h0 = system.hamiltonian(&result.state_history[0]);
+    let rs = 2.0_f64; // hardcode for now
+
+    for (i, state) in result.state_history.iter().enumerate().step_by(skip)
+    {
+        let r = state.q[1];
+        let phi = state.q[3];
+        let x = r * phi.sin();
+        let y = r * phi.cos();
+        let h = system.hamiltonian(state);
+
+        writeln!(
+            f,
+            "{},{},{},{},{},{},{},{},{},{},{},{}",
+            method,
+            dt,
+            i,
+            state.t,
+            r,
+            phi,
+            x,
+            y,
+            h,
+            h - h0,
+            state.p[0],
+            state.p[3]
+        )
+        .unwrap();
+    }
 }

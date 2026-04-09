@@ -14,6 +14,7 @@ use hamiltonian_solver::{
     },
 };
 use nalgebra::{
+    RealField,
     Vector4,
     vector,
 };
@@ -24,9 +25,7 @@ use solvers::analysis::{
     dt_series,
 };
 use std::{
-    f32::{
-        self,
-    },
+    f32,
     f64::{
         self,
         consts::TAU,
@@ -50,42 +49,101 @@ fn schwarzschild_initial_conditions(rs: NT, r0: NT, l: NT, pr0: NT) -> (Vector4<
 
 
 
+fn identity<T, const N: usize, H>(
+    state: &PhaseState<T, N>,
+    _params: &SeriesParams<T, N, H>,
+) -> Option<PhaseState<T, N>>
+where
+    T: Copy,
+    H: HamiltonianSystem<T, N>,
+{
+    Some(*state)
+}
+
+
+
+fn cartesian_point<T, const N: usize, H>(
+    state: &PhaseState<T, N>,
+    _params: &SeriesParams<T, N, H>,
+) -> Option<(T, T)>
+where
+    T: RealField + Copy,
+    H: HamiltonianSystem<T, N>,
+{
+    if true
+    {
+        let (sin, cos) = state.q[3].sin_cos();
+        let point = (state.q[1] * sin, state.q[1] * cos);
+        Some(point)
+    }
+    else
+    {
+        None
+    }
+}
+
+
+
+// method,dt,step,tau,r,phi,x,y,H,H_err,p_t,p_phi
+fn flatten<T, const N: usize, H>(
+    state: &PhaseState<T, N>,
+    params: &SeriesParams<T, N, H>,
+) -> Option<String>
+where
+    T: RealField + Copy,
+    H: HamiltonianSystem<T, N>,
+{
+    if true
+    {
+        let (sin, cos) = state.q[3].sin_cos();
+        let tau = state.q[0];
+        let r = state.q[1];
+        let phi = state.q[3];
+        let x = r * cos;
+        let y = r * sin;
+        let invariants = params.system.invariants(state);
+
+        Some(format!(
+            "{tau},{r},{phi},{x},{y},{}",
+            invariants
+                .iter()
+                .map(|(_, v)| format!("{v}"))
+                .collect::<Vec<_>>()
+                .join(",")
+        ))
+    }
+    else
+    {
+        None
+    }
+}
+
+
+
 fn main()
 {
-    let dts = [0.1, 1.0, 2.0, 5.0, 10.0];
+    // let dts = [0.1];
+    let dts = [0.1];
     let mut series = vec![];
 
     let rs = 2.0;
-    let (q0, p0) = schwarzschild_initial_conditions(rs, 20.0, 4.0, 0.0);
+    let (q0, p0) = schwarzschild_initial_conditions(rs, 100.0, 5.0, 0.0);
+    // let (q0, p0) = schwarzschild_initial_conditions(rs, 6.0, 4.0, 0.0);
 
+    // let q0 = vector![0.0, 6.0, FRAC_PI_2, 0.0];
+    // let p0 = vector![-2.0 * SQRT_2 / 3.0, 0.0, 0.0, 2.0 * 3.0_f64.sqrt()];
     let params = SeriesParams {
         initial_value: PhaseState {
             q: q0,
             p: p0,
             t: 0.0,
         },
-        end_time: 1_000.0,
+        end_time: 100_000.0,
         system: GrHamiltonian::new(Schwarzschild::new(rs)),
-        num_points: 10_000,
+        num_points: Some(100_000),
     };
 
     println!("Params: {params:?}");
-    println!("H0 = {}", params.system.hamiltonian(&params.initial_value));
-
-    let cartesian_point = |s: &PhaseState<NT, 4>| {
-        if true
-        // s.q[1] > 2.0
-        {
-            let (sin, cos) = s.q[3].sin_cos();
-            let point = (s.q[1] * sin, s.q[1] * cos);
-            Some(point)
-        }
-        else
-        {
-            println!("Under R_s");
-            None
-        }
-    };
 
     series.append(&mut vec![(
         "R_S".to_string(),
@@ -101,6 +159,14 @@ fn main()
     series.append(&mut dt_series(
         &dts,
         &params,
+        &HamiltonianEulerIntegrator::new(),
+        &cartesian_point,
+        "Euler",
+    ));
+
+    series.append(&mut dt_series(
+        &dts,
+        &params,
         &HamiltonianRk4Integrator::new(),
         &cartesian_point,
         "Rk4",
@@ -109,7 +175,7 @@ fn main()
     series.append(&mut dt_series(
         &dts,
         &params,
-        &ImplicitMidpointIntegrator::new(1e-12, 100, HamiltonianEulerIntegrator::new()),
+        &ImplicitMidpointIntegrator::new(1e-12, 10000, HamiltonianRk4Integrator::new()),
         &cartesian_point,
         "Mid",
     ));
