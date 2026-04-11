@@ -1,3 +1,9 @@
 [workspace]
 resolver = "3"
 members = ["solvers", "hamiltonian_solver", "plotting"]
+
+[profile.release]
+debug = true
+
+[build]
+rustflags = ["-C", "target-cpu=native"]

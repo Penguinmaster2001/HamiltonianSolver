@@ -5,12 +5,14 @@ use hamiltonian_solver::{
     },
     integrator::HamiltonianIntegrator,
     solver::{
+        SeriesParams,
         SimParameters,
         SimResult,
         solve,
     },
 };
 use nalgebra::RealField;
+use std::time::Instant;
 
 
 
@@ -38,83 +40,53 @@ pub fn root_mean_square<T: RealField + Copy, I: Iterator<Item = T>>(data: I, inv
 
 
 
-pub type NT = f64;
-
-
-
-#[derive(Debug)]
-pub struct SeriesParams<T, const N: usize, H: HamiltonianSystem<T, N>>
-{
-    pub initial_value: PhaseState<T, N>,
-    pub end_time: T,
-    pub system: H,
-    pub num_points: Option<usize>,
-}
-
-
-
-pub fn dt_series<H, I, G, O>(
-    dts: &[NT],
-    params: &SeriesParams<NT, 4, H>,
+pub fn dt_series<T: RealField + Copy + Into<f64>, H, I, G, O, const N: usize>(
+    dts: &[T],
+    params: &SeriesParams<T, N, H>,
     integrator: &I,
     operation: &G,
     name: &'static str,
 ) -> Vec<(String, Vec<O>)>
 where
-    H: HamiltonianSystem<NT, 4>,
-    I: HamiltonianIntegrator<NT, 4>,
-    G: Fn(&PhaseState<NT, 4>, &SeriesParams<NT, 4, H>) -> Option<O>,
+    H: HamiltonianSystem<T, N>,
+    I: HamiltonianIntegrator<T, N>,
+    G: Fn(&PhaseState<T, N>, &SeriesParams<T, N, H>) -> Option<O>,
 {
     let mut series = vec![];
     for &dt in dts
     {
-        let steps = (params.end_time / dt) as usize;
+        let steps = (params.end_time / dt).into() as usize;
 
-        println!("Starting {dt} {name}");
+        println!("Starting {dt} {name}, {steps} steps");
+        let start = Instant::now();
 
-        let result = solve(
-            steps,
-            &params.initial_value,
-            &SimParameters { time_step: dt },
-            integrator,
+        let result = solve(steps, params, &SimParameters { time_step: dt }, integrator);
+
+        let duration = start.elapsed();
+        println!(
+            "Finished {dt} {name} in {:?} ({} ms/step)",
+            duration,
+            duration.as_millis() as f64 / steps as f64
+        );
+        println!("Processing {dt} {name}");
+        write_csv(
+            &format!("plots/{dt}_{name}.csv"),
+            &result,
             &params.system,
+            name,
+            dt,
         );
 
-        println!("Processing {dt} {name}");
-
-        let points: Vec<O> = if let Some(num_points) = params.num_points
-        {
-            let skip = (result.state_history.len() / num_points).max(1);
-            write_csv(
-                &format!("plots/{dt}_{name}.csv"),
-                &result,
-                &params.system,
-                name,
-                dt,
-                skip,
-            );
-
-            result
-                .state_history
-                .iter()
-                .step_by(skip)
-                .map_while(|s| operation(s, params))
-                .collect()
-        }
-        else
-        {
-            result
-                .state_history
-                .iter()
-                .map_while(|s| operation(s, params))
-                .collect()
-        };
+        let points: Vec<O> = result
+            .state_history
+            .iter()
+            .map_while(|s| operation(s, params))
+            .collect();
 
         println!("Done {dt} {name}");
 
         series.push((format!("{} {}", dt, name), points));
     }
-
 
     series
 }
@@ -127,19 +99,22 @@ pub fn write_csv<T, const N: usize, H>(
     system: &H,
     method: &str,
     dt: T,
-    skip: usize,
 ) where
     T: RealField + Copy + std::fmt::Display,
     H: HamiltonianSystem<T, N>,
 {
+    use std::fs::File;
+    use std::io::BufWriter;
+
+    let file = File::create(filename).unwrap();
+    let mut writer = BufWriter::with_capacity(1024 * 1024, file); // 1 MB buffer
+
     use std::io::Write;
-    let mut f = std::fs::File::create(filename).unwrap();
-    writeln!(f, "method,dt,step,tau,r,phi,x,y,H,H_err,p_t,p_phi").unwrap();
+    writeln!(writer, "method,dt,step,tau,r,phi,x,y,H,H_err,p_t,p_phi").unwrap();
 
     let h0 = system.hamiltonian(&result.state_history[0]);
-    let rs = 2.0_f64; // hardcode for now
 
-    for (i, state) in result.state_history.iter().enumerate().step_by(skip)
+    for (i, state) in result.state_history.iter().enumerate()
     {
         let r = state.q[1];
         let phi = state.q[3];
@@ -148,7 +123,7 @@ pub fn write_csv<T, const N: usize, H>(
         let h = system.hamiltonian(state);
 
         writeln!(
-            f,
+            writer,
             "{},{},{},{},{},{},{},{},{},{},{},{}",
             method,
             dt,
@@ -165,4 +140,6 @@ pub fn write_csv<T, const N: usize, H>(
         )
         .unwrap();
     }
+
+    writer.flush().unwrap();
 }

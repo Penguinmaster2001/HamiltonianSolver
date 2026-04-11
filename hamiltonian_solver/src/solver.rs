@@ -46,27 +46,57 @@ pub struct SimResult<T, const N: usize>
 
 
 
-pub fn solve<T: RealField + Copy, E: HamiltonianSystem<T, 4>, I: HamiltonianIntegrator<T, 4>>(
+#[derive(Debug)]
+pub struct SeriesParams<T, const N: usize, H: HamiltonianSystem<T, N>>
+{
+    pub initial_value: PhaseState<T, N>,
+    pub end_time: T,
+    pub system: H,
+    pub num_points: Option<usize>,
+}
+
+
+
+pub fn solve<
+    T: RealField + Copy,
+    H: HamiltonianSystem<T, N>,
+    I: HamiltonianIntegrator<T, N>,
+    const N: usize,
+>(
     steps: usize,
-    initial_value: &PhaseState<T, 4>,
+    params: &SeriesParams<T, N, H>,
     sim_params: &SimParameters<T>,
     integrator: &I,
-    equation: &E,
-) -> SimResult<T, 4>
+) -> SimResult<T, N>
 {
-    let mut states = Vec::with_capacity(steps);
-
-    states.push(*initial_value);
-
-    for _ in 0..steps
+    let mut states = Vec::with_capacity(params.num_points.unwrap_or(2 * steps));
+    let skip = match params.num_points
     {
-        let state = integrator.integrate(&states, equation, sim_params.time_step);
-        states.push(state);
+        Some(num_points) => (steps / num_points).max(1),
+        None => 1,
+    };
+
+    states.push(params.initial_value);
+    let mut prev = params.initial_value;
+
+    for step in 0..steps
+    {
+        let state = integrator.integrate(&[prev], &params.system, sim_params.time_step);
+        prev = state;
+        if step.is_multiple_of(skip)
+        {
+            // print!("{step} / {steps}: {}, ", state.t);
+            states.push(state);
+        }
+
         if state.q[1] < T::one() + T::one()
         {
+            println!("Under EH at step {step}, time {}", state.t);
             break;
         }
     }
+
+    // println!("Steps: {}", states.len());
 
     SimResult {
         state_history: states,

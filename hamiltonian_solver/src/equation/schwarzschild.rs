@@ -1,9 +1,13 @@
-use crate::equation::general_relativity::Metric;
+use crate::{
+    equation::general_relativity::Metric,
+    hamiltonian_system::PhaseState,
+};
 use nalgebra::{
     Matrix4,
     RealField,
     Vector4,
     matrix,
+    vector,
 };
 
 
@@ -91,4 +95,67 @@ impl<T: RealField + Copy> Metric<T> for Schwarzschild<T>
 fn two<T: RealField>() -> T
 {
     T::one() + T::one()
+}
+
+
+
+fn half<T: RealField>() -> T
+{
+    (T::one() + T::one()).recip()
+}
+
+
+
+fn three<T: RealField>() -> T
+{
+    T::one() + T::one() + T::one()
+}
+
+
+
+fn schwarzschild_initial_conditions<T: RealField + Copy>(
+    schwarzschild_radius: T,
+    radius_initial: T,
+    angular_momentum: T,
+    radial_momentum: T,
+) -> (Vector4<T>, Vector4<T>)
+{
+    let g_tt = T::one() - schwarzschild_radius / radius_initial;
+
+    let kinetic_energy = g_tt * radial_momentum * radial_momentum / two::<T>()
+        + angular_momentum * angular_momentum / (two::<T>() * radius_initial * radius_initial);
+    let pt = -(two::<T>() * (kinetic_energy + half::<T>()) * g_tt).sqrt();
+
+    let q = vector![T::zero(), radius_initial, T::frac_pi_2(), T::zero()];
+    let p = vector![pt, radial_momentum, T::zero(), angular_momentum];
+
+    (q, p)
+}
+
+
+
+impl<T: RealField + Copy> PhaseState<T, 4>
+{
+    pub fn circular_orbit(orbital_radius: T, metric: &Schwarzschild<T>) -> Option<Self>
+    {
+        if orbital_radius < three::<T>() * metric.s_radius
+        {
+            None
+        }
+        else
+        {
+            let angular_momentum = (orbital_radius.powi(2) * metric.s_radius
+                / ((two::<T>() * orbital_radius) - (three::<T>() * metric.s_radius)))
+                .sqrt();
+
+            let (q, p) = schwarzschild_initial_conditions(
+                metric.s_radius,
+                orbital_radius,
+                angular_momentum,
+                T::zero(),
+            );
+
+            Some(PhaseState { q, p, t: T::zero() })
+        }
+    }
 }
