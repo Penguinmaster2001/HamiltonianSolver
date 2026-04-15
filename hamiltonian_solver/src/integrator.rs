@@ -14,7 +14,9 @@ use crate::{
 
 
 pub mod euler;
+pub mod gauss_legendre;
 pub mod implicit_midpoint_integrator;
+pub mod rk2;
 pub mod rk4;
 pub mod velocity_verlet_integrator;
 

@@ -9,7 +9,9 @@ use hamiltonian_solver::{
     },
     integrator::{
         euler::HamiltonianEulerIntegrator,
+        gauss_legendre::GaussLegendre4,
         implicit_midpoint_integrator::ImplicitMidpointIntegrator,
+        rk2::Rk2Integrator,
         rk4::HamiltonianRk4Integrator,
     },
     solver::SeriesParams,
@@ -19,7 +21,10 @@ use nalgebra::{
     vector,
 };
 use plotting::colors::spectrum::Spectrum;
-use solvers::analysis::dt_series;
+use solvers::analysis::{
+    self,
+    dt_series,
+};
 use std::f32::consts::FRAC_1_SQRT_2;
 
 
@@ -61,7 +66,6 @@ where
 
 
 
-// method,dt,step,tau,r,phi,x,y,H,H_err,p_t,p_phi
 #[allow(unused)]
 fn flatten<T, const N: usize, H>(
     state: &PhaseState<T, N>,
@@ -73,21 +77,31 @@ where
 {
     if true
     {
-        let (sin, cos) = state.q[3].sin_cos();
+        let t = state.t;
         let tau = state.q[0];
         let r = state.q[1];
         let phi = state.q[3];
+        let (sin, cos) = state.q[3].sin_cos();
         let x = r * cos;
         let y = r * sin;
-        let invariants = params.system.invariants(state);
+        let invariants = params
+            .system
+            .invariants(state)
+            .iter()
+            .map(|(_, i)| *i)
+            .collect::<Vec<_>>();
+        let errors = params
+            .system
+            .invariants(&params.initial_value)
+            .iter()
+            .map(|(_, i)| *i)
+            .zip(invariants)
+            .map(|(i, v)| format!("{},{}", v, analysis::error(i, v)))
+            .collect::<Vec<_>>();
 
         Some(format!(
-            "{tau},{r},{phi},{x},{y},{}",
-            invariants
-                .iter()
-                .map(|(_, v)| format!("{v}"))
-                .collect::<Vec<_>>()
-                .join(",")
+            "{t},{tau},{r},{phi},{x},{y},{:?}",
+            errors.join(",")
         ))
     }
     else
@@ -106,36 +120,16 @@ fn main()
 {
     // let dts = [0.1];
     // let dts = [0.1];
-    let dts = [0.01];
+    // let dts = [5.0];
+    let dts = [0.05, 0.1, 0.2];
     let mut series = vec![];
-
-    let rs = 2.0;
-    // let (q0, p0) = schwarzschild_initial_conditions(rs, 6.2, 3.8, 0.0);
-    // let (q0, p0) = schwarzschild_initial_conditions(rs, 6.0, 4.0, 0.0);
-
-    let q0 = vector![0.0, 6.0, Precision::frac_pi_2(), 0.0];
-    let p0 = vector![-2.0 * 2.0_f64.sqrt() / 3.0, 0.0, 0.0, 2.0 * 3.0_f64.sqrt()];
-
-    let metric = Schwarzschild::new(rs);
-    // let initial_value = PhaseState {
-    //     q: q0,
-    //     p: p0,
-    //     t: 0.0,
-    // };
-    let initial_value = PhaseState::circular_orbit(10.0, &metric).unwrap();
+    let metric = Schwarzschild::new(2.0);
+    let initial_value = PhaseState::trajectory(12.0, 1.1, &metric).unwrap();
 
     println!("{initial_value:?}");
-    println!(
-        "{:?}",
-        PhaseState {
-            q: q0,
-            p: p0,
-            t: 0.0,
-        }
-    );
     let params = SeriesParams {
         initial_value,
-        end_time: 10_000.0,
+        end_time: 10_000_000.0,
         system: GrHamiltonian::new(metric),
         num_points: Some(10_000),
     };
@@ -158,7 +152,15 @@ fn main()
     //     &params,
     //     &HamiltonianEulerIntegrator::new(),
     //     &cartesian_point,
-    //     "Euler",
+    //     "euler",
+    // ));
+
+    // series.append(&mut dt_series(
+    //     &dts,
+    //     &params,
+    //     &Rk2Integrator::new(),
+    //     &cartesian_point,
+    //     "rk2",
     // ));
 
     series.append(&mut dt_series(
@@ -166,15 +168,23 @@ fn main()
         &params,
         &HamiltonianRk4Integrator::new(),
         &cartesian_point,
-        "Rk4",
+        "rk4",
     ));
+
+    // series.append(&mut dt_series(
+    //     &dts,
+    //     &params,
+    //     &ImplicitMidpointIntegrator::new(1e-12, 10, HamiltonianEulerIntegrator::new()),
+    //     &cartesian_point,
+    //     "midpoint",
+    // ));
 
     series.append(&mut dt_series(
         &dts,
         &params,
-        &ImplicitMidpointIntegrator::new(1e-12, 100, HamiltonianEulerIntegrator::new()),
+        &GaussLegendre4::new(1e-12, 10),
         &cartesian_point,
-        "Mid",
+        "gr4",
     ));
 
     let spectrum = Spectrum::from_srgb(&[

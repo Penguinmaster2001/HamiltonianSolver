@@ -23,6 +23,13 @@ pub fn relative_error<T: RealField + Copy>(expected: T, measured: T) -> T
 
 
 
+pub fn error<T: RealField>(expected: T, measured: T) -> T
+{
+    (expected - measured).abs()
+}
+
+
+
 pub fn root_mean_square<T: RealField + Copy, I: Iterator<Item = T>>(data: I, invariant: T) -> T
 {
     let mut count = T::zero();
@@ -107,10 +114,10 @@ pub fn write_csv<T, const N: usize, H>(
     use std::io::BufWriter;
 
     let file = File::create(filename).unwrap();
-    let mut writer = BufWriter::with_capacity(1024 * 1024, file); // 1 MB buffer
+    let mut writer = BufWriter::with_capacity(1024 * 1024, file);
 
     use std::io::Write;
-    writeln!(writer, "method,dt,step,tau,r,phi,x,y,H,H_err,p_t,p_phi").unwrap();
+    writeln!(writer, "method,dt,step,t,tau,r,phi,x,y,H,H_err,p_t,p_phi").unwrap();
 
     let h0 = system.hamiltonian(&result.state_history[0]);
 
@@ -124,19 +131,20 @@ pub fn write_csv<T, const N: usize, H>(
 
         writeln!(
             writer,
-            "{},{},{},{},{},{},{},{},{},{},{},{}",
+            "{},{},{},{},{},{},{},{},{},{},{},{},{}",
             method,
             dt,
             i,
             state.t,
+            state.q[0],
             r,
             phi,
             x,
             y,
             h,
-            h - h0,
+            (h - h0).abs(),
             state.p[0],
-            state.p[3]
+            state.p[3],
         )
         .unwrap();
     }

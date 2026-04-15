@@ -45,8 +45,8 @@ impl<T: RealField + Copy> Metric<T> for Schwarzschild<T>
         matrix![
             f.recip(),   T::zero(),   T::zero(),       T::zero();
             T::zero(),  -f,           T::zero(),       T::zero();
-            T::zero(),   T::zero(),  -T::one() / r2,   T::zero();
-            T::zero(),   T::zero(),   T::zero(),      -T::one() / (r2 * sin2);
+            T::zero(),   T::zero(),  -r2.recip(),      T::zero();
+            T::zero(),   T::zero(),   T::zero(),      -(r2 * sin2).recip();
         ]
     }
 
@@ -124,7 +124,7 @@ fn schwarzschild_initial_conditions<T: RealField + Copy>(
 
     let kinetic_energy = g_tt * radial_momentum * radial_momentum / two::<T>()
         + angular_momentum * angular_momentum / (two::<T>() * radius_initial * radius_initial);
-    let pt = -(two::<T>() * (kinetic_energy + half::<T>()) * g_tt).sqrt();
+    let pt = (two::<T>() * (kinetic_energy + half::<T>()) * g_tt).sqrt();
 
     let q = vector![T::zero(), radius_initial, T::frac_pi_2(), T::zero()];
     let p = vector![pt, radial_momentum, T::zero(), angular_momentum];
@@ -151,6 +151,37 @@ impl<T: RealField + Copy> PhaseState<T, 4>
             let (q, p) = schwarzschild_initial_conditions(
                 metric.s_radius,
                 orbital_radius,
+                angular_momentum,
+                T::zero(),
+            );
+
+            Some(PhaseState { q, p, t: T::zero() })
+        }
+    }
+
+
+
+    pub fn trajectory(
+        start_radius: T,
+        angular_momentum_scale: T,
+        metric: &Schwarzschild<T>,
+    ) -> Option<Self>
+    {
+        if start_radius < three::<T>() * metric.s_radius
+        {
+            None
+        }
+        else
+        {
+            let angular_momentum = angular_momentum_scale
+                * start_radius
+                * (metric.s_radius
+                    / ((two::<T>() * start_radius) - (three::<T>() * metric.s_radius)))
+                    .sqrt();
+
+            let (q, p) = schwarzschild_initial_conditions(
+                metric.s_radius,
+                start_radius,
                 angular_momentum,
                 T::zero(),
             );

@@ -50,23 +50,23 @@ impl<T: RealField + Copy> Integrator<T> for Rk4Integrator
     {
         let y0 = previous_states.last().expect("Should have initial state.");
         let h = sim_params.time_step;
-        let half = h / (T::one() + T::one());
+        let half_dt = h / (T::one() + T::one());
         let two = T::one() + T::one();
         let six = two + two + two;
 
         let k1 = equation.derivatives(y0);
 
         let y1 = BodyState {
-            position: y0.position + k1.velocity * half,
-            velocity: y0.velocity + k1.acceleration * half,
-            time: y0.time + half,
+            position: y0.position + k1.velocity * half_dt,
+            velocity: y0.velocity + k1.acceleration * half_dt,
+            time: y0.time + half_dt,
         };
         let k2 = equation.derivatives(&y1);
 
         let y2 = BodyState {
-            position: y0.position + k2.velocity * half,
-            velocity: y0.velocity + k2.acceleration * half,
-            time: y0.time + half,
+            position: y0.position + k2.velocity * half_dt,
+            velocity: y0.velocity + k2.acceleration * half_dt,
+            time: y0.time + half_dt,
         };
         let k3 = equation.derivatives(&y2);
 
@@ -127,23 +127,23 @@ impl<T: RealField + Copy, const N: usize> HamiltonianIntegrator<T, N> for Hamilt
     ) -> PhaseState<T, N>
     {
         let y0 = previous_states.last().expect("Should have initial state.");
-        let half = dt / (T::one() + T::one());
+        let half_dt = dt / (T::one() + T::one());
         let two = T::one() + T::one();
         let six = two + two + two;
 
         let k1 = system.rhs(y0);
 
         let y1 = PhaseState {
-            q: y0.q + k1.dq * half,
-            p: y0.p + k1.dp * half,
-            t: y0.t + half,
+            q: y0.q + k1.dq * half_dt,
+            p: y0.p + k1.dp * half_dt,
+            t: y0.t + half_dt,
         };
         let k2 = system.rhs(&y1);
 
         let y2 = PhaseState {
-            q: y0.q + k2.dq * half,
-            p: y0.p + k2.dp * half,
-            t: y0.t + half,
+            q: y0.q + k2.dq * half_dt,
+            p: y0.p + k2.dp * half_dt,
+            t: y0.t + half_dt,
         };
         let k3 = system.rhs(&y2);
 

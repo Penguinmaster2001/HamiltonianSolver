@@ -23,7 +23,7 @@ pub trait HamiltonianSystem<T, const N: usize>
 
     fn hamiltonian(&self, state: &PhaseState<T, N>) -> T;
 
-    fn invariants(&self, _state: &PhaseState<T, N>) -> Vec<(&'static str, T)>;
+    fn invariants(&self, state: &PhaseState<T, N>) -> Vec<(&'static str, T)>;
 }
 
 
